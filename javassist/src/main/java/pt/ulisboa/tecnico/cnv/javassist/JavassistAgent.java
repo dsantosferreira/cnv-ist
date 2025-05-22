@@ -25,8 +25,6 @@ public class JavassistAgent {
         String packageNames = argSplits[1];
         String writeDestination = argSplits[2];
         List<String> packageNameList = Arrays.asList(packageNames.split(","));
-        System.out.println("Hello1");
         inst.addTransformer(getTransformer(toolName, packageNameList, writeDestination), true);
-        System.out.println("Hello2");
     }
 }
