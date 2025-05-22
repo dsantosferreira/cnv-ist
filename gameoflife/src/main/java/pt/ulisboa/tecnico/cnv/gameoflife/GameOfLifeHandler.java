@@ -5,15 +5,23 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpExchange;
 
+import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
+import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
+import pt.ulisboa.tecnico.cnv.javassist.tools.ToolResult;
+
+import static java.nio.file.StandardOpenOption.APPEND;
 
 public class GameOfLifeHandler implements HttpHandler, RequestHandler<Map<String, String>, String> {
 
@@ -112,7 +120,23 @@ public class GameOfLifeHandler implements HttpHandler, RequestHandler<Map<String
             return;
         }
 
+        ICount.resetStats(Thread.currentThread().threadId());
         String response = handleWorkload(map, iterations);
+        ToolResult res = ICount.getStats(Thread.currentThread().threadId());
+
+        Path p = Paths.get("stats/gameoflife.csv");
+        synchronized (this) {
+            try (OutputStream out = new BufferedOutputStream(
+                    Files.newOutputStream(p, APPEND))) {
+                out.write((iterations + ", ").getBytes());
+                out.write((mapFilename + ", ").getBytes());
+                out.write((res.getNblocks() + ", ").getBytes());
+                out.write((res.getNmethods() + ", ").getBytes());
+                out.write((res.getNinsts() + "\n").getBytes());
+            } catch (IOException e) {
+                System.err.println(e);
+            }
+        }
 
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();

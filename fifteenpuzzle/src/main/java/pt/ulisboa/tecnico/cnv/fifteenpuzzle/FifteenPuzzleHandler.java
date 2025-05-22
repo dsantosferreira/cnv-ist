@@ -4,14 +4,22 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
+import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
+import pt.ulisboa.tecnico.cnv.javassist.tools.ToolResult;
 
+import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+
+import static java.nio.file.StandardOpenOption.APPEND;
 
 public class FifteenPuzzleHandler implements HttpHandler, RequestHandler<Map<String, String>, String> {
 
@@ -62,7 +70,23 @@ public class FifteenPuzzleHandler implements HttpHandler, RequestHandler<Map<Str
         int size = Integer.parseInt(parameters.get("size"));
         int shuffles = Integer.parseInt(parameters.get("shuffles"));
 
+        ICount.resetStats(Thread.currentThread().threadId());
         String response = handleWorkload(size, shuffles);
+        ToolResult res = ICount.getStats(Thread.currentThread().threadId());
+
+        Path p = Paths.get("stats/fifteenpuzzle.csv");
+        synchronized (this) {
+            try (OutputStream out = new BufferedOutputStream(
+                    Files.newOutputStream(p, APPEND))) {
+                out.write((size + ", ").getBytes());
+                out.write((shuffles + ", ").getBytes());
+                out.write((res.getNblocks() + ", ").getBytes());
+                out.write((res.getNmethods() + ", ").getBytes());
+                out.write((res.getNinsts() + "\n").getBytes());
+            } catch (IOException e) {
+                System.err.println(e);
+            }
+        }
 
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();
@@ -127,4 +151,7 @@ public class FifteenPuzzleHandler implements HttpHandler, RequestHandler<Map<Str
         return result;
     }
 
+    private void writeStats(ToolResult res) {
+
+    }
 }
