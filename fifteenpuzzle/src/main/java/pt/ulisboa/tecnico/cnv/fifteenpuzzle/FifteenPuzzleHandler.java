@@ -75,7 +75,7 @@ public class FifteenPuzzleHandler implements HttpHandler, RequestHandler<Map<Str
         String response = handleWorkload(size, shuffles);
         ToolResult res = ICount.getStats();
 
-        Path p = Paths.get("stats/fifteenpuzzle.csv");
+        Path p = Paths.get("/home/ec2-user/stats/fifteenpuzzle.csv");
         synchronized (this) {
             try (OutputStream out = new BufferedOutputStream(
                     Files.newOutputStream(p, APPEND))) {

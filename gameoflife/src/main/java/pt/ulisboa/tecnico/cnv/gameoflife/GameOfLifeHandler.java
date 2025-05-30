@@ -125,7 +125,7 @@ public class GameOfLifeHandler implements HttpHandler, RequestHandler<Map<String
         String response = handleWorkload(map, iterations);
         ToolResult res = ICount.getStats();
 
-        Path p = Paths.get("stats/gameoflife.csv");
+        Path p = Paths.get("/home/ec2-user/stats/gameoflife.csv");
         synchronized (this) {
             try (OutputStream out = new BufferedOutputStream(
                     Files.newOutputStream(p, APPEND))) {

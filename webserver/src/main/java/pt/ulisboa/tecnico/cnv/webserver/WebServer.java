@@ -18,9 +18,9 @@ import static java.nio.file.StandardOpenOption.*;
 
 public class WebServer {
     public static void main(String[] args) throws Exception {
-        Path p1 = Paths.get("stats/capturetheflag.csv");
-        Path p2 = Paths.get("stats/fifteenpuzzle.csv");
-        Path p3 = Paths.get("stats/gameoflife.csv");
+        Path p1 = Paths.get("/home/ec2-user/stats/capturetheflag.csv");
+        Path p2 = Paths.get("/home/ec2-user/stats/fifteenpuzzle.csv");
+        Path p3 = Paths.get("/home/ec2-user/stats/gameoflife.csv");
 
         try (OutputStream out = new BufferedOutputStream(
                 Files.newOutputStream(p1, CREATE, TRUNCATE_EXISTING, WRITE))) {

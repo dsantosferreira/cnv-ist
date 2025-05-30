@@ -22,3 +22,6 @@ aws autoscaling delete-policy \
 # Step 3: delete load balancer.
 aws elb delete-load-balancer \
 	--load-balancer-name CNV-LoadBalancer
+
+aws cloudwatch delete-alarms \
+  --alarm-names Step-Scaling-AlarmHigh-AddCapacity Step-Scaling-AlarmHigh-SubtractCapacity

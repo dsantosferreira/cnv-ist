@@ -45,7 +45,7 @@ aws autoscaling put-scaling-policy \
 
 aws cloudwatch put-metric-alarm --alarm-name Step-Scaling-AlarmHigh-AddCapacity \
   --metric-name CPUUtilization --namespace AWS/EC2 --statistic Average \
-  --period 60 --evaluation-periods 1 --threshold 50 \
+  --period 30 --evaluation-periods 1 --threshold 50 \
   --comparison-operator GreaterThanThreshold \
   --dimensions "Name=AutoScalingGroupName,Value=CNV-AutoScalingGroup" \
   --alarm-actions $(cat policyarn)
@@ -60,7 +60,7 @@ aws autoscaling put-scaling-policy \
 
 aws cloudwatch put-metric-alarm --alarm-name Step-Scaling-AlarmHigh-SubtractCapacity \
   --metric-name CPUUtilization --namespace AWS/EC2 --statistic Average \
-  --period 60 --evaluation-periods 1 --threshold 25 \
+  --period 30 --evaluation-periods 1 --threshold 25 \
   --comparison-operator LessThanThreshold \
   --dimensions "Name=AutoScalingGroupName,Value=CNV-AutoScalingGroup" \
   --alarm-actions $(cat policyarn)

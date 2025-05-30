@@ -76,7 +76,7 @@ public class CaptureTheFlagHandler implements HttpHandler, RequestHandler<Map<St
         String response = handleWorkload(gridSize, numBlueAgents, numRedAgents, flagPlacementType);
         ToolResult res = ICount.getStats();
 
-        Path p = Paths.get("stats/capturetheflag.csv");
+        Path p = Paths.get("/home/ec2-user/stats/capturetheflag.csv");
         synchronized (this) {
             try (OutputStream out = new BufferedOutputStream(
                     Files.newOutputStream(p, APPEND))) {
