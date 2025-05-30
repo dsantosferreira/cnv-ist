@@ -25,7 +25,7 @@ public class WebServer {
         if (!Files.exists(p1)) {
             try (OutputStream out = new BufferedOutputStream(
                     Files.newOutputStream(p1, CREATE, WRITE))) {
-                out.write(("grid_size, num_blue_agents, num_red_agents, flag_placement_type, blocks, methods, instructions, time\n").getBytes());
+                out.write(("grid_size, num_blue_agents, num_red_agents, flag_placement_type, blocks, methods, instructions, memInsts, time\n").getBytes());
             } catch (IOException e) {
                 System.err.println(e);
             }
@@ -34,7 +34,7 @@ public class WebServer {
         if (!Files.exists(p2)) {
             try (OutputStream out = new BufferedOutputStream(
                     Files.newOutputStream(p2, CREATE, WRITE))) {
-                out.write(("size, shuffles, blocks, methods, instructions, time\n").getBytes());
+                out.write(("size, shuffles, blocks, methods, instructions, memInsts, time\n").getBytes());
             } catch (IOException e) {
                 System.err.println(e);
             }
@@ -43,7 +43,7 @@ public class WebServer {
         if (!Files.exists(p3)) {
             try (OutputStream out = new BufferedOutputStream(
                     Files.newOutputStream(p3, CREATE, WRITE))) {
-                out.write(("size, map_filename, blocks, methods, instructions, time\n").getBytes());
+                out.write(("size, map_filename, blocks, methods, instructions, memInsts, time\n").getBytes());
             } catch (IOException e) {
                 System.err.println(e);
             }

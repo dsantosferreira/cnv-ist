@@ -7,17 +7,18 @@ import java.util.Map;
 import javassist.CannotCompileException;
 import javassist.CtBehavior;
 
-public class ICount extends CodeDumper {
+public class ICount extends AbstractJavassistTool {
     private static final Map<Long, ToolResult> stats = new HashMap<>();
 
     public ICount(List<String> packageNameList, String writeDestination) {
         super(packageNameList, writeDestination);
     }
 
-    public static void incBasicBlock(int length) {
+    public static void incBasicBlock(int length, int memInsts) {
         ToolResult res = stats.get(Thread.currentThread().getId());
         res.incBlocks();
         res.incInstructions(length);
+        res.incMemInsts(memInsts);
     }
 
     public static void incBehavior() {
@@ -45,7 +46,7 @@ public class ICount extends CodeDumper {
     protected void transform(BasicBlock block) throws CannotCompileException {
         super.transform(block);
         if (!block.behavior.getLongName().contains("Handler")) {
-            block.behavior.insertAt(block.line, String.format("%s.incBasicBlock(%s);", ICount.class.getName(), block.getLength()));
+            block.behavior.insertAt(block.line, String.format("%s.incBasicBlock(%s, %s);", ICount.class.getName(), block.getLength(), block.getMemInsts()));
         }
     }
 }

@@ -4,20 +4,19 @@ import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.IllegalClassFormatException;
 import java.security.ProtectionDomain;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import javassist.CannotCompileException;
 import javassist.ClassPool;
 import javassist.CtBehavior;
 import javassist.CtClass;
-import javassist.bytecode.AccessFlag;
-import javassist.bytecode.BadBytecode;
-import javassist.bytecode.CodeAttribute;
-import javassist.bytecode.LineNumberAttribute;
+import javassist.bytecode.*;
 import javassist.bytecode.analysis.ControlFlow;
 import javassist.bytecode.analysis.ControlFlow.Block;
 
 public abstract class AbstractJavassistTool implements ClassFileTransformer {
+    static private final List<Integer> storageOpcodes = Arrays.asList(50, 83, 25, 42, 43, 44, 45, 58, 75, 76, 77, 78, 51, 84, 52, 85, 49, 82, 24, 38, 39, 40, 41, 57, 71, 72, 73, 74, 48, 81, 23, 34, 35, 36, 37, 56, 67, 68, 69, 70, 180, 46, 79, 21, 26, 27, 28, 29, 54, 59, 60, 61, 62, 47, 80, 22, 30, 31, 32, 33, 55, 63, 64, 65, 66, 181, 53, 86);
 
     static class BasicBlock {
 
@@ -46,12 +45,18 @@ public abstract class AbstractJavassistTool implements ClassFileTransformer {
          */
         final int[] entrances;
 
-        BasicBlock(CtBehavior behavior, int position, int line, int length, int[] entrances) {
+        /**
+         * Number of store/load instructions
+         */
+        final int memInsts;
+
+        BasicBlock(CtBehavior behavior, int position, int line, int length, int[] entrances, int memInsts) {
             this.behavior = behavior;
             this.length = length;
             this.line = line;
             this.position = position;
             this.entrances = entrances;
+            this.memInsts = memInsts;
         }
 
         public CtBehavior getBehavior() {
@@ -69,6 +74,10 @@ public abstract class AbstractJavassistTool implements ClassFileTransformer {
         public int getLength() {
             return length;
         }
+
+        public int getMemInsts() {
+            return memInsts;
+        }
     }
 
     private List<String> packageNameList;
@@ -82,17 +91,28 @@ public abstract class AbstractJavassistTool implements ClassFileTransformer {
 
     private static List<BasicBlock> getBasicBlocks(CtBehavior behavior) throws BadBytecode {
         CodeAttribute ca = behavior.getMethodInfo().getCodeAttribute();
+        CodeIterator it = ca.iterator();
         LineNumberAttribute ainfo = (LineNumberAttribute)ca.getAttribute(LineNumberAttribute.tag);
         List<BasicBlock> bbs = new ArrayList<>();
 
         for (Block block : new ControlFlow(behavior.getDeclaringClass(), behavior.getMethodInfo()).basicBlocks()) {
+            int memoryInsts = 0;
             int[] entrances = new int[block.incomings()];
-
             for (int i = 0; i < entrances.length; i++) {
                 entrances[i] = block.incoming(i).position();
             }
 
-            bbs.add(new BasicBlock(behavior, block.position(), ainfo.toLineNumber(block.position()), block.length(), entrances));
+            for (int i = block.position(); i < block.position() + block.length(); i++) {
+                int currOpcode = it.signedByteAt(i);
+
+                if (currOpcode < 0)
+                    currOpcode = 256 + currOpcode;
+
+                if (storageOpcodes.contains(currOpcode))
+                    memoryInsts++;
+            }
+
+            bbs.add(new BasicBlock(behavior, block.position(), ainfo.toLineNumber(block.position()), block.length(), entrances, memoryInsts));
         }
 
         return bbs;

@@ -134,6 +134,7 @@ public class GameOfLifeHandler implements HttpHandler, RequestHandler<Map<String
                 out.write((res.getNblocks() + ", ").getBytes());
                 out.write((res.getNmethods() + ", ").getBytes());
                 out.write((res.getNinsts() + ", ").getBytes());
+                out.write((res.getMemInsts() + ", ").getBytes());
                 out.write((((System.currentTimeMillis() - start)/1000.0) + "\n").getBytes());
             } catch (IOException e) {
                 System.err.println(e);
