@@ -22,31 +22,25 @@ public class WebServer {
         Path p2 = Paths.get("stats/fifteenpuzzle.csv");
         Path p3 = Paths.get("stats/gameoflife.csv");
 
-        if (!Files.exists(p1)) {
-            try (OutputStream out = new BufferedOutputStream(
-                    Files.newOutputStream(p1, CREATE, WRITE))) {
-                out.write(("grid_size, num_blue_agents, num_red_agents, flag_placement_type, blocks, methods, instructions, memInsts, time\n").getBytes());
-            } catch (IOException e) {
-                System.err.println(e);
-            }
+        try (OutputStream out = new BufferedOutputStream(
+                Files.newOutputStream(p1, CREATE, TRUNCATE_EXISTING, WRITE))) {
+            out.write(("grid_size, num_blue_agents, num_red_agents, flag_placement_type, memInsts, time\n").getBytes());
+        } catch (IOException e) {
+            System.err.println(e);
         }
 
-        if (!Files.exists(p2)) {
-            try (OutputStream out = new BufferedOutputStream(
-                    Files.newOutputStream(p2, CREATE, WRITE))) {
-                out.write(("size, shuffles, blocks, methods, instructions, memInsts, time\n").getBytes());
-            } catch (IOException e) {
-                System.err.println(e);
-            }
+        try (OutputStream out = new BufferedOutputStream(
+                Files.newOutputStream(p2, CREATE, TRUNCATE_EXISTING, WRITE))) {
+            out.write(("size, shuffles, memInsts, time\n").getBytes());
+        } catch (IOException e) {
+            System.err.println(e);
         }
 
-        if (!Files.exists(p3)) {
-            try (OutputStream out = new BufferedOutputStream(
-                    Files.newOutputStream(p3, CREATE, WRITE))) {
-                out.write(("size, map_filename, blocks, methods, instructions, memInsts, time\n").getBytes());
-            } catch (IOException e) {
-                System.err.println(e);
-            }
+        try (OutputStream out = new BufferedOutputStream(
+                Files.newOutputStream(p3, CREATE, TRUNCATE_EXISTING, WRITE))) {
+            out.write(("size, map_filename, memInsts, time\n").getBytes());
+        } catch (IOException e) {
+            System.err.println(e);
         }
 
         HttpServer server = HttpServer.create(new InetSocketAddress(8000), 0);

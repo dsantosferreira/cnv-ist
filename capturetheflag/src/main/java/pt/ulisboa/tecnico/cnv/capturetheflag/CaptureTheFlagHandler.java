@@ -84,9 +84,6 @@ public class CaptureTheFlagHandler implements HttpHandler, RequestHandler<Map<St
                 out.write((numBlueAgents + ", ").getBytes());
                 out.write((numRedAgents + ", ").getBytes());
                 out.write((flagPlacementType + ", ").getBytes());
-                out.write((res.getNblocks() + ", ").getBytes());
-                out.write((res.getNmethods() + ", ").getBytes());
-                out.write((res.getNinsts() + ", ").getBytes());
                 out.write((res.getMemInsts() + ", ").getBytes());
                 out.write((((System.currentTimeMillis() - start)/1000.0) + "\n").getBytes());
             } catch (IOException e) {

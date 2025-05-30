@@ -14,15 +14,9 @@ public class ICount extends AbstractJavassistTool {
         super(packageNameList, writeDestination);
     }
 
-    public static void incBasicBlock(int length, int memInsts) {
+    public static void incBasicBlock(int memInsts) {
         ToolResult res = stats.get(Thread.currentThread().getId());
-        res.incBlocks();
-        res.incInstructions(length);
         res.incMemInsts(memInsts);
-    }
-
-    public static void incBehavior() {
-        stats.get(Thread.currentThread().getId()).incMethods();
     }
 
     public static void resetStats() {
@@ -36,17 +30,13 @@ public class ICount extends AbstractJavassistTool {
     @Override
     protected void transform(CtBehavior behavior) throws Exception {
         super.transform(behavior);
-
-        if (!behavior.getLongName().contains("Handler")) {
-            behavior.insertAfter(String.format("%s.incBehavior();", ICount.class.getName()));
-        }
     }
 
     @Override
     protected void transform(BasicBlock block) throws CannotCompileException {
         super.transform(block);
         if (!block.behavior.getLongName().contains("Handler")) {
-            block.behavior.insertAt(block.line, String.format("%s.incBasicBlock(%s, %s);", ICount.class.getName(), block.getLength(), block.getMemInsts()));
+            block.behavior.insertAt(block.line, String.format("%s.incBasicBlock(%s);", ICount.class.getName(), block.getMemInsts()));
         }
     }
 }

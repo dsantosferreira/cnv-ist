@@ -6,3 +6,4 @@ notes.txt
 scripts/instance.id
 scripts/instance.dns
 scripts/policyarn
+scripts/config.sh
