@@ -7,3 +7,4 @@ scripts/instance.id
 scripts/instance.dns
 scripts/policyarn
 scripts/config.sh
+scripts/image.id
