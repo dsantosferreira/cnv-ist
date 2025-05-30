@@ -35,8 +35,6 @@ public class GameOfLife {
         }
     }
 
-    /* TODO: instrumentation fails in this method probably because it uses a try/catch block.
-             Are we supposed to deal with this, if the method is not even used
     public void playCLI(int iterations) {
         System.out.println("Press Enter to make a step.");
         for (int i = 0; i < iterations; i++) {
@@ -49,7 +47,6 @@ public class GameOfLife {
             }
         }
     }
-    */
 
     /**
      * Iterates the game one step forward.

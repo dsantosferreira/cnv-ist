@@ -120,9 +120,10 @@ public class GameOfLifeHandler implements HttpHandler, RequestHandler<Map<String
             return;
         }
 
-        ICount.resetStats(Thread.currentThread().threadId());
+        ICount.resetStats();
+        long start = System.currentTimeMillis();
         String response = handleWorkload(map, iterations);
-        ToolResult res = ICount.getStats(Thread.currentThread().threadId());
+        ToolResult res = ICount.getStats();
 
         Path p = Paths.get("stats/gameoflife.csv");
         synchronized (this) {
@@ -132,7 +133,8 @@ public class GameOfLifeHandler implements HttpHandler, RequestHandler<Map<String
                 out.write((mapFilename + ", ").getBytes());
                 out.write((res.getNblocks() + ", ").getBytes());
                 out.write((res.getNmethods() + ", ").getBytes());
-                out.write((res.getNinsts() + "\n").getBytes());
+                out.write((res.getNinsts() + ", ").getBytes());
+                out.write((((System.currentTimeMillis() - start)/1000.0) + "\n").getBytes());
             } catch (IOException e) {
                 System.err.println(e);
             }

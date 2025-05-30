@@ -14,22 +14,22 @@ public class ICount extends CodeDumper {
         super(packageNameList, writeDestination);
     }
 
-    public static void incBasicBlock(long threadNum, int length) {
-        ToolResult res = stats.get(threadNum);
+    public static void incBasicBlock(int length) {
+        ToolResult res = stats.get(Thread.currentThread().getId());
         res.incBlocks();
         res.incInstructions(length);
     }
 
-    public static void incBehavior(long threadNum) {
-        stats.get(threadNum).incMethods();
+    public static void incBehavior() {
+        stats.get(Thread.currentThread().getId()).incMethods();
     }
 
-    public static void resetStats(long threadNum) {
-        stats.put(threadNum, new ToolResult());
+    public static void resetStats() {
+        stats.put(Thread.currentThread().getId(), new ToolResult());
     }
 
-    public static ToolResult getStats(long threadNum) {
-        return stats.get(threadNum);
+    public static ToolResult getStats() {
+        return stats.get(Thread.currentThread().getId());
     }
 
     @Override
@@ -37,14 +37,15 @@ public class ICount extends CodeDumper {
         super.transform(behavior);
 
         if (!behavior.getLongName().contains("Handler")) {
-            behavior.insertAfter(String.format("%s.incBehavior(Thread.currentThread().threadId());", ICount.class.getName()));
+            behavior.insertAfter(String.format("%s.incBehavior();", ICount.class.getName()));
         }
     }
 
     @Override
     protected void transform(BasicBlock block) throws CannotCompileException {
         super.transform(block);
-        if (!block.behavior.getLongName().contains("Handler"))
-            block.behavior.insertAt(block.line, String.format("%s.incBasicBlock(Thread.currentThread().threadId(), %s);", ICount.class.getName(), block.getLength()));
+        if (!block.behavior.getLongName().contains("Handler")) {
+            block.behavior.insertAt(block.line, String.format("%s.incBasicBlock(%s);", ICount.class.getName(), block.getLength()));
+        }
     }
 }

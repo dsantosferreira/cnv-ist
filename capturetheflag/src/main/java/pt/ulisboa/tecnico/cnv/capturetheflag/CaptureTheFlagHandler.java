@@ -71,9 +71,10 @@ public class CaptureTheFlagHandler implements HttpHandler, RequestHandler<Map<St
             return;
         }
 
-        ICount.resetStats(Thread.currentThread().threadId());
+        ICount.resetStats();
+        long start = System.currentTimeMillis();
         String response = handleWorkload(gridSize, numBlueAgents, numRedAgents, flagPlacementType);
-        ToolResult res = ICount.getStats(Thread.currentThread().threadId());
+        ToolResult res = ICount.getStats();
 
         Path p = Paths.get("stats/capturetheflag.csv");
         synchronized (this) {
@@ -85,7 +86,8 @@ public class CaptureTheFlagHandler implements HttpHandler, RequestHandler<Map<St
                 out.write((flagPlacementType + ", ").getBytes());
                 out.write((res.getNblocks() + ", ").getBytes());
                 out.write((res.getNmethods() + ", ").getBytes());
-                out.write((res.getNinsts() + "\n").getBytes());
+                out.write((res.getNinsts() + ", ").getBytes());
+                out.write((((System.currentTimeMillis() - start)/1000.0) + "\n").getBytes());
             } catch (IOException e) {
                 System.err.println(e);
             }

@@ -2,3 +2,7 @@
 **/target/
 output/
 stats/
+notes.txt
+scripts/instance.id
+scripts/instance.dns
+scripts/policyarn

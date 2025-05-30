@@ -70,9 +70,10 @@ public class FifteenPuzzleHandler implements HttpHandler, RequestHandler<Map<Str
         int size = Integer.parseInt(parameters.get("size"));
         int shuffles = Integer.parseInt(parameters.get("shuffles"));
 
-        ICount.resetStats(Thread.currentThread().threadId());
+        ICount.resetStats();
+        long start = System.currentTimeMillis();
         String response = handleWorkload(size, shuffles);
-        ToolResult res = ICount.getStats(Thread.currentThread().threadId());
+        ToolResult res = ICount.getStats();
 
         Path p = Paths.get("stats/fifteenpuzzle.csv");
         synchronized (this) {
@@ -82,7 +83,8 @@ public class FifteenPuzzleHandler implements HttpHandler, RequestHandler<Map<Str
                 out.write((shuffles + ", ").getBytes());
                 out.write((res.getNblocks() + ", ").getBytes());
                 out.write((res.getNmethods() + ", ").getBytes());
-                out.write((res.getNinsts() + "\n").getBytes());
+                out.write((res.getNinsts() + ", ").getBytes());
+                out.write((((System.currentTimeMillis() - start)/1000.0) + "\n").getBytes());
             } catch (IOException e) {
                 System.err.println(e);
             }
