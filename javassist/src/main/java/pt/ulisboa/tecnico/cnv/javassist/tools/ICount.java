@@ -2,13 +2,13 @@ package pt.ulisboa.tecnico.cnv.javassist.tools;
 
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javassist.CannotCompileException;
 import javassist.CtBehavior;
 
 public class ICount extends AbstractJavassistTool {
-    private static final Map<Long, ToolResult> stats = new HashMap<>();
+    private static final ConcurrentHashMap<Long, ToolResult> stats = new ConcurrentHashMap<>();
 
     public ICount(List<String> packageNameList, String writeDestination) {
         super(packageNameList, writeDestination);
