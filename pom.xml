@@ -18,6 +18,7 @@
 		<module>gameoflife</module>
 		<module>fifteenpuzzle</module>
 		<module>capturetheflag</module>
-	</modules>
+        <module>loadbalancer</module>
+    </modules>
 
 </project>

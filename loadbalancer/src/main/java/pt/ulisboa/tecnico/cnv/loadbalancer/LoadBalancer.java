@@ -1,0 +1,23 @@
+package pt.ulisboa.tecnico.cnv.loadbalancer;
+
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+
+public class LoadBalancer {
+    public static void main(String[] args) throws IOException {
+        //AWSUtils.setup();
+        AWSUtils.updateInstances();
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(9000), 0);
+        server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
+        server.createContext("/gameoflife", new LBGameOfLifeHandler());
+        server.createContext("/capturetheflag", new LBCaptureTheFlagHandler());
+        server.createContext("/fifteenpuzzle", new LBFifteenPuzzleHandler());
+
+        // TODO: Start autoscaler
+
+        server.start();
+    }
+}
