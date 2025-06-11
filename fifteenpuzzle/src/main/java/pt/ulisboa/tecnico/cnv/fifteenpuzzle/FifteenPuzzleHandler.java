@@ -1,11 +1,13 @@
 package pt.ulisboa.tecnico.cnv.fifteenpuzzle;
 
+import com.amazonaws.services.dynamodbv2.model.AttributeValue;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
 import pt.ulisboa.tecnico.cnv.javassist.tools.ToolResult;
+import pt.ulisboa.tecnico.cnv.loadbalancer.AWSUtils;
 
 import java.io.BufferedOutputStream;
 import java.io.IOException;
@@ -71,22 +73,11 @@ public class FifteenPuzzleHandler implements HttpHandler, RequestHandler<Map<Str
         int shuffles = Integer.parseInt(parameters.get("shuffles"));
 
         ICount.resetStats();
-        long start = System.currentTimeMillis();
         String response = handleWorkload(size, shuffles);
         ToolResult res = ICount.getStats();
 
-        Path p = Paths.get("/home/ec2-user/stats/fifteenpuzzle.csv");
-        synchronized (this) {
-            try (OutputStream out = new BufferedOutputStream(
-                    Files.newOutputStream(p, APPEND))) {
-                out.write((size + ", ").getBytes());
-                out.write((shuffles + ", ").getBytes());
-                out.write((res.getMemInsts() + ", ").getBytes());
-                out.write((((System.currentTimeMillis() - start)/1000.0) + "\n").getBytes());
-            } catch (IOException e) {
-                System.err.println(e);
-            }
-        }
+        Map<String, AttributeValue> item = newItem(size, shuffles, res.getMemInsts());
+        AWSUtils.putItem(item);
 
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();
@@ -151,7 +142,15 @@ public class FifteenPuzzleHandler implements HttpHandler, RequestHandler<Map<Str
         return result;
     }
 
-    private void writeStats(ToolResult res) {
+    private Map<String, AttributeValue> newItem(int size, int shuffles, long memInsts) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        String key = "fifteenpuzzle&" + size + "&" + shuffles;
 
+        item.put("name", new AttributeValue(key));
+        item.put("workload", new AttributeValue("fifteenpuzzle"));
+        item.put("size", new AttributeValue().withN(Integer.toString(size)));
+        item.put("shuffles", new AttributeValue().withN(Integer.toString(shuffles)));
+        item.put("memInsts", new AttributeValue().withN(Long.toString(memInsts)));
+        return item;
     }
 }

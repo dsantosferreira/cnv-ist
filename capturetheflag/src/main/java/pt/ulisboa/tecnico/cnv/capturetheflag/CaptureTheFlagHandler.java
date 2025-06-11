@@ -1,11 +1,14 @@
 package pt.ulisboa.tecnico.cnv.capturetheflag;
 
+import com.amazonaws.services.dynamodbv2.model.AttributeValue;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
+import org.w3c.dom.Attr;
 import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
 import pt.ulisboa.tecnico.cnv.javassist.tools.ToolResult;
+import pt.ulisboa.tecnico.cnv.loadbalancer.AWSUtils;
 
 import java.io.BufferedOutputStream;
 import java.io.IOException;
@@ -72,24 +75,11 @@ public class CaptureTheFlagHandler implements HttpHandler, RequestHandler<Map<St
         }
 
         ICount.resetStats();
-        long start = System.currentTimeMillis();
         String response = handleWorkload(gridSize, numBlueAgents, numRedAgents, flagPlacementType);
         ToolResult res = ICount.getStats();
 
-        Path p = Paths.get("/home/ec2-user/stats/capturetheflag.csv");
-        synchronized (this) {
-            try (OutputStream out = new BufferedOutputStream(
-                    Files.newOutputStream(p, APPEND))) {
-                out.write((gridSize + ", ").getBytes());
-                out.write((numBlueAgents + ", ").getBytes());
-                out.write((numRedAgents + ", ").getBytes());
-                out.write((flagPlacementType + ", ").getBytes());
-                out.write((res.getMemInsts() + ", ").getBytes());
-                out.write((((System.currentTimeMillis() - start)/1000.0) + "\n").getBytes());
-            } catch (IOException e) {
-                System.err.println(e);
-            }
-        }
+        Map<String, AttributeValue> item = newItem(gridSize, numBlueAgents, numRedAgents, flagPlacementType, res.getMemInsts());
+        AWSUtils.putItem(item);
 
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();
@@ -179,5 +169,19 @@ public class CaptureTheFlagHandler implements HttpHandler, RequestHandler<Map<St
         }
 
         return List.of('A', 'B', 'C').contains(flagPlacementType);
+    }
+
+    private Map<String, AttributeValue> newItem(int gridSize, int numBlueAgents, int numRedAgents, char flagPlacementType, long memInsts) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        String key = "capturetheflag&" + gridSize + "&" + numBlueAgents + "&" + numRedAgents + "&" + flagPlacementType;
+
+        item.put("name", new AttributeValue(key));
+        item.put("workload", new AttributeValue("capturetheflag"));
+        item.put("gridSize", new AttributeValue().withN(Integer.toString(gridSize)));
+        item.put("numBlueAgents", new AttributeValue().withN(Integer.toString(numBlueAgents)));
+        item.put("numRedAgents", new AttributeValue().withN(Integer.toString(numRedAgents)));
+        item.put("flagPlacementType", new AttributeValue(String.valueOf(flagPlacementType)));
+        item.put("memInsts", new AttributeValue(Long.toString(memInsts)));
+        return item;
     }
 }

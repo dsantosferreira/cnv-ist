@@ -1,11 +1,11 @@
 package pt.ulisboa.tecnico.cnv.loadbalancer;
 
 import com.amazonaws.services.ec2.model.Instance;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
-import java.io.IOException;
-import java.io.OutputStream;
+import java.io.*;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -14,6 +14,18 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class LBGameOfLifeHandler implements HttpHandler {
+    private final static ObjectMapper MAPPER = new ObjectMapper();
+
+    private static class GameOfLifeInput {
+        public int[][] map;
+
+        public GameOfLifeInput(int[][] map) {
+            this.map = map;
+        }
+
+        public GameOfLifeInput() {}
+    }
+
     @Override
     public void handle(HttpExchange he) throws IOException {
         // Handling CORS.
@@ -33,21 +45,35 @@ public class LBGameOfLifeHandler implements HttpHandler {
         int iterations = Integer.parseInt(parameters.get("iterations"));
         String mapFilename = parameters.get("mapFilename");
 
+        int[][] intMap;
+        try (InputStream mapFileInputStream = new FileInputStream(new File("/home/dsferreira/ist/cnv/cnv25-g02/gameoflife/src/main/resources/" + mapFilename))) {
+            intMap = MAPPER.readValue(mapFileInputStream, GameOfLifeInput.class).map;
+        } catch (IOException | NullPointerException e) {
+            e.printStackTrace();
+            System.exit(1);
+            return;  // redundant but needed to avoid null-check warning.
+        }
+
         try {
             AWSUtils.updateInstancesCPU();
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
 
-        Instance bestInstance = AWSUtils.getLeastCPUInstance();
+        InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
+        Double predictedWork = AWSUtils.estimateGameOfLifeWorkload(intMap.length, (intMap.length > 0) ? intMap[0].length : 0, iterations);
+        bestInstance.incrementCurrentWork(predictedWork);
         String response = null;
 
+        //response = runLambdaFunction(iterations, mapFilename);
+
         try {
-            response = makeRequest(bestInstance.getPublicIpAddress(), iterations, mapFilename);
+            response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), iterations, mapFilename);
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }
 
+        bestInstance.decrementCurrentWork(predictedWork);
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();
         os.write(response.getBytes());
@@ -72,6 +98,11 @@ public class LBGameOfLifeHandler implements HttpHandler {
         }
 
         return byteArray;
+    }
+
+    private String runLambdaFunction(int iterations, String mapFilename) {
+        String json = "{\"iterations\": \"" + iterations + "\", \"mapFilename\": \""+ mapFilename +"\"}";
+        return AWSUtils.runLambdaFunction("fifteenpuzzle-lambda", json);
     }
 
     private Map<String, String> queryToMap(String query) {

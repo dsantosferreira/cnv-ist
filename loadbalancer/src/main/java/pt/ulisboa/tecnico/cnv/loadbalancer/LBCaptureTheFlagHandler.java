@@ -41,15 +41,21 @@ public class LBCaptureTheFlagHandler implements HttpHandler {
             throw new RuntimeException(e);
         }
 
-        Instance bestInstance = AWSUtils.getLeastCPUInstance();
+        InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
+        Double predictedWork = AWSUtils.estimateCaptureTheFlagWorkload(gridSize, numBlueAgents, numRedAgents, flagPlacementType);
+        bestInstance.incrementCurrentWork(predictedWork);
         String response = null;
 
+        //response = runLambdaFunction(gridSize, numBlueAgents, numRedAgents, flagPlacementType);
+        System.out.println("Global Current Dynamo things: " + AWSUtils.fetchItems());
+
         try {
-            response = makeRequest(bestInstance.getPublicIpAddress(), gridSize, numBlueAgents, numRedAgents, flagPlacementType);
+            response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), gridSize, numBlueAgents, numRedAgents, flagPlacementType);
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }
 
+        bestInstance.decrementCurrentWork(predictedWork);
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();
         os.write(response.getBytes());
@@ -62,6 +68,11 @@ public class LBCaptureTheFlagHandler implements HttpHandler {
                 .uri(URI.create("http://" + publicIp + ":" + 8000 + "/capturetheflag?gridSize=" + gridSize + "&numBlueAgents=" + numBlueAgents +
                         "&numRedAgents=" + numRedAgents + "&flagPlacementType=" + flagPlacementType)).GET().build();
         return client.send(request, HttpResponse.BodyHandlers.ofString()).body();
+    }
+
+    private String runLambdaFunction(int gridSize, int numBlueAgents, int numRedAgents, char flagPlacementType) {
+        String json = "{\"gridSize\": \"" + gridSize + "\", \"numBlueAgents\": \""+ numBlueAgents +"\", \"numRedAgents\": \""+numRedAgents+"\", \"flagPlacementType\": \""+flagPlacementType+"\"}";
+        return AWSUtils.runLambdaFunction("fifteenpuzzle-lambda", json);
     }
 
     private Map<String, String> queryToMap(String query) {

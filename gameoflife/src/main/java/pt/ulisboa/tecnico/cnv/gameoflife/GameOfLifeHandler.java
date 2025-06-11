@@ -1,5 +1,6 @@
 package pt.ulisboa.tecnico.cnv.gameoflife;
 
+import com.amazonaws.services.dynamodbv2.model.AttributeValue;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpHandler;
@@ -20,6 +21,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
 import pt.ulisboa.tecnico.cnv.javassist.tools.ToolResult;
+import pt.ulisboa.tecnico.cnv.loadbalancer.AWSUtils;
 
 import static java.nio.file.StandardOpenOption.APPEND;
 
@@ -121,22 +123,14 @@ public class GameOfLifeHandler implements HttpHandler, RequestHandler<Map<String
         }
 
         ICount.resetStats();
-        long start = System.currentTimeMillis();
         String response = handleWorkload(map, iterations);
         ToolResult res = ICount.getStats();
 
-        Path p = Paths.get("/home/ec2-user/stats/gameoflife.csv");
-        synchronized (this) {
-            try (OutputStream out = new BufferedOutputStream(
-                    Files.newOutputStream(p, APPEND))) {
-                out.write((iterations + ", ").getBytes());
-                out.write((mapFilename + ", ").getBytes());
-                out.write((res.getMemInsts() + ", ").getBytes());
-                out.write((((System.currentTimeMillis() - start)/1000.0) + "\n").getBytes());
-            } catch (IOException e) {
-                System.err.println(e);
-            }
-        }
+
+        System.out.println("Storing item...");
+        Map<String, AttributeValue> item = newItem(map.length, (map.length > 0) ? map[0].length : 0, iterations, res.getMemInsts());
+        AWSUtils.putItem(item);
+        System.out.println("Stored item...");
 
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();
@@ -241,5 +235,18 @@ public class GameOfLifeHandler implements HttpHandler, RequestHandler<Map<String
             }
         }
         return result;
+    }
+
+    private Map<String, AttributeValue> newItem(int rows, int cols, int iterations, long memInsts) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        String key = "gameoflife&" + rows + "&" + cols + "&" + iterations;
+
+        item.put("name", new AttributeValue(key));
+        item.put("workload", new AttributeValue("gameoflife"));
+        item.put("rows", new AttributeValue().withN(Integer.toString(rows)));
+        item.put("cols", new AttributeValue().withN(Integer.toString(cols)));
+        item.put("iterations", new AttributeValue().withN(Integer.toString(iterations)));
+        item.put("memInsts", new AttributeValue().withN(Long.toString(memInsts)));
+        return item;
     }
 }

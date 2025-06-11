@@ -6,9 +6,10 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 
 public class LoadBalancer {
-    public static void main(String[] args) throws IOException {
-        //AWSUtils.setup();
+    public static void main(String[] args) throws Exception {
+        AWSUtils.setup();
         AWSUtils.updateInstances();
+        AWSUtils.createDBTable();
 
         HttpServer server = HttpServer.create(new InetSocketAddress(9000), 0);
         server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
@@ -17,6 +18,15 @@ public class LoadBalancer {
         server.createContext("/fifteenpuzzle", new LBFifteenPuzzleHandler());
 
         // TODO: Start autoscaler
+        AutoScaler autoScaler = new AutoScaler();
+
+        new Thread(() -> {
+            try {
+                autoScaler.start();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        }).start();
 
         server.start();
     }

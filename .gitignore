@@ -8,3 +8,4 @@ scripts/instance.dns
 scripts/policyarn
 scripts/config.sh
 scripts/image.id
+scripts/prod-config.sh

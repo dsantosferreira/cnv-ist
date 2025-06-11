@@ -38,24 +38,32 @@ public class LBFifteenPuzzleHandler implements HttpHandler {
         System.out.println("Got size " + size + " and shuffles " + shuffles);
 
         try {
-            System.out.println("Updating instances");
             AWSUtils.updateInstancesCPU();
-            System.out.println("Updated instances");
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
 
-        Instance bestInstance = AWSUtils.getLeastCPUInstance();
-        System.out.println("Got an instance: " + bestInstance.getInstanceId());
+        InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
+
+        System.out.println("Sending to instance " + bestInstance.getInstance().getInstanceId());
+
+        Double predictedWork = AWSUtils.estimateFifteenPuzzleWorkload(size, shuffles);
+
+        System.out.println("Predicted work: " + predictedWork);
+
+        bestInstance.incrementCurrentWork(predictedWork);
+
         String response = null;
 
+        //response = runLambdaFunction(size, shuffles);
+
         try {
-            System.out.println("Made request");
-            response = makeRequest(bestInstance.getPublicIpAddress(), size, shuffles);
+            response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), size, shuffles);
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }
 
+        bestInstance.decrementCurrentWork(predictedWork);
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();
         os.write(response.getBytes());
@@ -67,6 +75,14 @@ public class LBFifteenPuzzleHandler implements HttpHandler {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("http://" + publicIp + ":" + 8000 + "/fifteenpuzzle?size=" + size + "&shuffles=" + shuffles)).GET().build();
         return client.send(request, HttpResponse.BodyHandlers.ofString()).body();
+    }
+
+    private String runLambdaFunction(int size, int shuffles) {
+        String json = "{\"size\": \"" + size + "\", \"shuffles\": \""+ shuffles +"\"}";
+
+        System.out.println("REQUEST WITH JSON: " + json);
+
+        return AWSUtils.runLambdaFunction("fifteenpuzzle-lambda", json);
     }
 
     private Map<String, String> queryToMap(String query) {
