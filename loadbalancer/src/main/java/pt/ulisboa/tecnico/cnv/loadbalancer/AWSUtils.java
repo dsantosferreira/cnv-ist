@@ -159,18 +159,10 @@ public class AWSUtils {
                     .withDimensions(instanceDimension)
                     .withEndTime(new Date());
 
-            // TODO: Analysis of recent maximum CPU?
-
             List<Datapoint> datapoints = cloudWatch.getMetricStatistics(request).getDatapoints();
-
-            if (datapoints.size() != 1) {
-                System.out.println("SOMETHING WRONG???: " + datapoints.size());
-            } else
-                System.out.println("Feels good");
 
             for (Datapoint dp : datapoints) {
                 avg += dp.getAverage();
-                System.out.println(" CPU utilization for instance " + iid + " = " + dp.getAverage());
             }
 
             if (!datapoints.isEmpty())
@@ -178,6 +170,8 @@ public class AWSUtils {
         }
     }
 
+    // TODO: Put lock here and in requests in Handlers
+    // TODO: Update to check if machine is handling a request
     public static void terminateInstance(String instanceId) {
         if (currentInstances.size() <= 1)
             return;
@@ -185,6 +179,7 @@ public class AWSUtils {
         TerminateInstancesRequest termInstanceReq = new TerminateInstancesRequest();
         termInstanceReq.withInstanceIds(instanceId);
         ec2.terminateInstances(termInstanceReq);
+        currentInstances.remove(instanceId);
     }
 
     public static InstanceData getMostEmptyInstance() {
@@ -247,8 +242,6 @@ public class AWSUtils {
     public static ScanResult fetchItems() {
         ScanRequest scanRequest = new ScanRequest(tableName);
         ScanResult scanResult = dynamoDB.scan(scanRequest);
-        System.out.println("Result: " + scanResult);
-
         return scanResult;
     }
 
@@ -260,7 +253,6 @@ public class AWSUtils {
         scanFilter.put("workload", condition);
         ScanRequest scanRequest = new ScanRequest(tableName).withScanFilter(scanFilter);
         ScanResult scanResult = dynamoDB.scan(scanRequest);
-        System.out.println("Result: " + scanResult);
 
         switch (workload) {
             case "gameoflife":
@@ -327,8 +319,6 @@ public class AWSUtils {
                 System.err.println("Unknown workload: " + workload);
                 break;
         }
-
-        System.out.println("Collected items: " + scanResult);
     }
 
     // TODO: If we have information about the request, give it

@@ -59,6 +59,9 @@ public class LBFifteenPuzzleHandler implements HttpHandler {
 
         try {
             response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), size, shuffles);
+
+            if (response.isEmpty())
+                System.out.println("EMPTY RESPONSE!!!");
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }
