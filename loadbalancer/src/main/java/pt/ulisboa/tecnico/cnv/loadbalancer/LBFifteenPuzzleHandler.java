@@ -37,36 +37,41 @@ public class LBFifteenPuzzleHandler implements HttpHandler {
 
         System.out.println("Got size " + size + " and shuffles " + shuffles);
 
-        try {
-            AWSUtils.updateInstancesCPU();
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-
-        InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
-
-        System.out.println("Sending to instance " + bestInstance.getInstance().getInstanceId());
-
         Double predictedWork = AWSUtils.estimateFifteenPuzzleWorkload(size, shuffles);
 
-        System.out.println("Predicted work: " + predictedWork);
-
-        bestInstance.incrementCurrentWork(predictedWork);
+        System.out.println("Predicted work for fifteen puzzle request with size " + size + " and " + shuffles + " shuffles: " + predictedWork);
 
         String response = null;
+        while (true) {
+            boolean repeat = false;
 
-        //response = runLambdaFunction(size, shuffles);
+            InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
 
-        try {
-            response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), size, shuffles);
+            System.out.println("Sending to instance " + bestInstance.getInstance().getInstanceId());
 
-            if (response.isEmpty())
-                System.out.println("EMPTY RESPONSE!!!");
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
+            bestInstance.incrementCurrentWork(predictedWork);
+
+            //response = runLambdaFunction(size, shuffles);
+
+            try {
+                response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), size, shuffles);
+            } catch (IOException e) {
+                System.out.println("Instance " + bestInstance.getInstance().getInstanceId() +
+                        " terminated while running fifteen puzzle with " + size + " of size and " + shuffles + " shuffles");
+                AWSUtils.terminateInstance(bestInstance.getInstance().getInstanceId());
+                repeat = true;
+            }
+            catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+
+            if (repeat)
+                continue;
+
+            bestInstance.decrementCurrentWork(predictedWork);
+            break;
         }
 
-        bestInstance.decrementCurrentWork(predictedWork);
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();
         os.write(response.getBytes());

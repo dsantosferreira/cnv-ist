@@ -35,27 +35,39 @@ public class LBCaptureTheFlagHandler implements HttpHandler {
         int numRedAgents = Integer.parseInt(parameters.get("numRedAgents"));
         char flagPlacementType = parameters.get("flagPlacementType").toUpperCase().charAt(0);
 
-        try {
-            AWSUtils.updateInstancesCPU();
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-
-        InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
         Double predictedWork = AWSUtils.estimateCaptureTheFlagWorkload(gridSize, numBlueAgents, numRedAgents, flagPlacementType);
-        bestInstance.incrementCurrentWork(predictedWork);
+
+        System.out.println("Predicted work for capture the flag request size " + gridSize + ", " +
+                numBlueAgents + "blue agents, " + numRedAgents + " red agents and" + flagPlacementType + " flag placement: " + predictedWork);
+
         String response = null;
+        while (true) {
+            boolean repeat = false;
+
+            InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
+            bestInstance.incrementCurrentWork(predictedWork);
+
+            try {
+                response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), gridSize, numBlueAgents, numRedAgents, flagPlacementType);
+            } catch (IOException e) {
+                System.out.println("Instance " + bestInstance.getInstance().getInstanceId() +
+                        " terminated while running capture the flag request size " + gridSize + ", " +
+                                numBlueAgents + "blue agents, " + numRedAgents + " red agents and" + flagPlacementType + " flag placement");
+                AWSUtils.terminateInstance(bestInstance.getInstance().getInstanceId());
+                repeat = true;
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+
+            if (repeat)
+                continue;
+
+            bestInstance.decrementCurrentWork(predictedWork);
+            break;
+        }
 
         //response = runLambdaFunction(gridSize, numBlueAgents, numRedAgents, flagPlacementType);
-        System.out.println("Global Current Dynamo things: " + AWSUtils.fetchItems());
 
-        try {
-            response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), gridSize, numBlueAgents, numRedAgents, flagPlacementType);
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
-        }
-
-        bestInstance.decrementCurrentWork(predictedWork);
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();
         os.write(response.getBytes());

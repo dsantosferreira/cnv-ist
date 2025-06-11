@@ -3,7 +3,7 @@ package pt.ulisboa.tecnico.cnv.loadbalancer;
 import com.amazonaws.services.ec2.model.Instance;
 
 public class AutoScaler {
-    private final int WAIT_TIME = 30 * 1000;
+    private final int WAIT_TIME = 10 * 1000;
     private final Double HIGH_THRESHOLD = 80.0, LOW_THRESHOLD = 15.0;
 
     public void start() throws Exception {

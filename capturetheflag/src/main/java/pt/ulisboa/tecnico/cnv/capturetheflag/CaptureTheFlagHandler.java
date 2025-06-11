@@ -181,7 +181,7 @@ public class CaptureTheFlagHandler implements HttpHandler, RequestHandler<Map<St
         item.put("numBlueAgents", new AttributeValue().withN(Integer.toString(numBlueAgents)));
         item.put("numRedAgents", new AttributeValue().withN(Integer.toString(numRedAgents)));
         item.put("flagPlacementType", new AttributeValue(String.valueOf(flagPlacementType)));
-        item.put("memInsts", new AttributeValue(Long.toString(memInsts)));
+        item.put("memInsts", new AttributeValue().withN(Long.toString(memInsts)));
         return item;
     }
 }

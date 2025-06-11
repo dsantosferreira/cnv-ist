@@ -58,7 +58,6 @@ public class AWSUtils {
     private static PolynomialFunction captureTheFlagSizePred = null;
     private static SimpleRegression captureTheFlagPlayersPred = null;
 
-    // TODO: Maybe only a list is necessary?
     private static final ConcurrentHashMap<String, InstanceData> currentInstances = new ConcurrentHashMap<>();
 
     public static boolean setup() throws FileNotFoundException {
@@ -82,18 +81,48 @@ public class AWSUtils {
         while (!done) {
             DescribeInstancesResult result = ec2.describeInstances(request);
 
-            for (Reservation reservation: result.getReservations()) {
-                for (Instance instance: reservation.getInstances()) {
-                    if (!currentInstances.containsKey(instance.getInstanceId())) {
-                        if (instance.getState().getName().equals("running"))
-                            currentInstances.put(instance.getInstanceId(), new InstanceData(instance));
-                        System.out.println("Found new instance with id " + instance.getInstanceId() + " and state " + instance.getState().getName());
+            HashMap<String, Instance> instanceIds = new HashMap<>();
+
+            for (Reservation reservation : result.getReservations()) {
+                for (Instance instance : reservation.getInstances()) {
+                    String instanceId = instance.getInstanceId();
+                    String state = instance.getState().getName();
+
+                    if ("running".equals(state)) {
+                        instanceIds.put(instance.getInstanceId(), instance);
+                    }
+
+                    if (!currentInstances.containsKey(instanceId)) {
+                        System.out.println("Found new instance with id " + instanceId + " and state " + state);
+                    }
+                }
+            }
+
+            if (!instanceIds.isEmpty()) {
+                DescribeInstanceStatusRequest statusRequest = new DescribeInstanceStatusRequest()
+                        .withInstanceIds(instanceIds.keySet())
+                        .withIncludeAllInstances(true); // important!
+
+                DescribeInstanceStatusResult statusResult = ec2.describeInstanceStatus(statusRequest);
+
+                for (InstanceStatus status : statusResult.getInstanceStatuses()) {
+                    String instanceId = status.getInstanceId();
+                    String systemStatus = status.getSystemStatus().getStatus();
+                    String instanceStatus = status.getInstanceStatus().getStatus();
+
+                    if ("ok".equals(systemStatus) && "ok".equals(instanceStatus)) {
+                        // Fully initialized and ready
+                        if (!currentInstances.containsKey(instanceId)) {
+                            currentInstances.put(instanceId, new InstanceData(instanceIds.get(instanceId)));
+                            System.out.println("Instance " + instanceId + " is ready.");
+                        }
+                    } else {
+                        System.out.println("Instance " + instanceId + " is still initializing...");
                     }
                 }
             }
 
             request.setNextToken(result.getNextToken());
-
             if (result.getNextToken() == null)
                 done = true;
         }

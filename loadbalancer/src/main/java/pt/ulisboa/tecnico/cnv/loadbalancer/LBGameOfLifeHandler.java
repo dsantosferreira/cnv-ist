@@ -51,29 +51,40 @@ public class LBGameOfLifeHandler implements HttpHandler {
         } catch (IOException | NullPointerException e) {
             e.printStackTrace();
             System.exit(1);
-            return;  // redundant but needed to avoid null-check warning.
+            return;
         }
 
-        try {
-            AWSUtils.updateInstancesCPU();
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-
-        InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
         Double predictedWork = AWSUtils.estimateGameOfLifeWorkload(intMap.length, (intMap.length > 0) ? intMap[0].length : 0, iterations);
-        bestInstance.incrementCurrentWork(predictedWork);
+
+        System.out.println("Predicted work for game of life request for map " + mapFilename + " and " + iterations + " iterations: " + predictedWork);
+
         String response = null;
+        while (true) {
+            boolean repeat = false;
 
-        //response = runLambdaFunction(iterations, mapFilename);
+            InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
+            bestInstance.incrementCurrentWork(predictedWork);
 
-        try {
-            response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), iterations, mapFilename);
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
+            //response = runLambdaFunction(iterations, mapFilename);
+
+            try {
+                response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), iterations, mapFilename);
+            } catch (IOException e) {
+                System.out.println("Instance " + bestInstance.getInstance().getInstanceId() +
+                        " terminated while running game of life in map " + mapFilename + " and " + iterations + " iterations");
+                AWSUtils.terminateInstance(bestInstance.getInstance().getInstanceId());
+                repeat = true;
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+
+            if (repeat)
+                continue;
+
+            bestInstance.decrementCurrentWork(predictedWork);
+            break;
         }
 
-        bestInstance.decrementCurrentWork(predictedWork);
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();
         os.write(response.getBytes());

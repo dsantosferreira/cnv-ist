@@ -17,7 +17,6 @@ public class LoadBalancer {
         server.createContext("/capturetheflag", new LBCaptureTheFlagHandler());
         server.createContext("/fifteenpuzzle", new LBFifteenPuzzleHandler());
 
-        // TODO: Start autoscaler
         AutoScaler autoScaler = new AutoScaler();
 
         new Thread(() -> {
