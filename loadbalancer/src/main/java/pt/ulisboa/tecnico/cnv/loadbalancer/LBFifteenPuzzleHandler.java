@@ -42,6 +42,14 @@ public class LBFifteenPuzzleHandler implements HttpHandler {
         System.out.println("Predicted work for fifteen puzzle request with size " + size + " and " + shuffles + " shuffles: " + predictedWork);
 
         String response = null;
+
+        System.out.println("IS INSTANCE LAUNCHING? " + AWSUtils.getInstanceLaunching());
+
+        if (AWSUtils.getInstanceLaunching()) {
+            System.out.println("RUNNING LAMBDA!!!");
+            response = runLambdaFunction(size, shuffles);
+            System.out.println("Response from lambda: " + response);
+        }
         while (true) {
             boolean repeat = false;
 
@@ -50,8 +58,6 @@ public class LBFifteenPuzzleHandler implements HttpHandler {
             System.out.println("Sending to instance " + bestInstance.getInstance().getInstanceId());
 
             bestInstance.incrementCurrentWork(predictedWork);
-
-            //response = runLambdaFunction(size, shuffles);
 
             try {
                 response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), size, shuffles);

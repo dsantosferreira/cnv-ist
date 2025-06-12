@@ -1,6 +1,5 @@
 package pt.ulisboa.tecnico.cnv.loadbalancer;
 
-import com.amazonaws.services.ec2.model.Instance;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
@@ -41,32 +40,37 @@ public class LBCaptureTheFlagHandler implements HttpHandler {
                 numBlueAgents + "blue agents, " + numRedAgents + " red agents and" + flagPlacementType + " flag placement: " + predictedWork);
 
         String response = null;
-        while (true) {
-            boolean repeat = false;
 
-            InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
-            bestInstance.incrementCurrentWork(predictedWork);
+        System.out.println("IS INSTANCE LAUNCHING? " + AWSUtils.getInstanceLaunching());
 
-            try {
-                response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), gridSize, numBlueAgents, numRedAgents, flagPlacementType);
-            } catch (IOException e) {
-                System.out.println("Instance " + bestInstance.getInstance().getInstanceId() +
-                        " terminated while running capture the flag request size " + gridSize + ", " +
-                                numBlueAgents + "blue agents, " + numRedAgents + " red agents and" + flagPlacementType + " flag placement");
-                AWSUtils.terminateInstance(bestInstance.getInstance().getInstanceId());
-                repeat = true;
-            } catch (InterruptedException e) {
-                throw new RuntimeException(e);
+        if (AWSUtils.getInstanceLaunching()) {
+            response = runLambdaFunction(gridSize, numBlueAgents, numRedAgents, flagPlacementType);
+        } else {
+            while (true) {
+                boolean repeat = false;
+
+                InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
+                bestInstance.incrementCurrentWork(predictedWork);
+
+                try {
+                    response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), gridSize, numBlueAgents, numRedAgents, flagPlacementType);
+                } catch (IOException e) {
+                    System.out.println("Instance " + bestInstance.getInstance().getInstanceId() +
+                            " terminated while running capture the flag request size " + gridSize + ", " +
+                            numBlueAgents + "blue agents, " + numRedAgents + " red agents and" + flagPlacementType + " flag placement");
+                    AWSUtils.terminateInstance(bestInstance.getInstance().getInstanceId());
+                    repeat = true;
+                } catch (InterruptedException e) {
+                    throw new RuntimeException(e);
+                }
+
+                if (repeat)
+                    continue;
+
+                bestInstance.decrementCurrentWork(predictedWork);
+                break;
             }
-
-            if (repeat)
-                continue;
-
-            bestInstance.decrementCurrentWork(predictedWork);
-            break;
         }
-
-        //response = runLambdaFunction(gridSize, numBlueAgents, numRedAgents, flagPlacementType);
 
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();

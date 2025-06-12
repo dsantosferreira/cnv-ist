@@ -5,7 +5,7 @@ source $SCRIPT_DIR/config.sh
 
 aws lambda create-function \
 	--function-name gameoflife-lambda \
-	--zip-file fileb://../gameoflife/target/gameoflife-1.0.0-SNAPSHOT-jar-with-dependencies.jar \
+	--zip-file fileb://../gameoflife/target/gameoflife-1.0.0-SNAPSHOT.jar \
 	--handler pt.ulisboa.tecnico.cnv.gameoflife.GameOfLifeHandler \
 	--runtime java11 \
 	--timeout 5 \
@@ -14,7 +14,7 @@ aws lambda create-function \
 
 aws lambda create-function \
         --function-name fifteenpuzzle-lambda \
-        --zip-file fileb://../fifteenpuzzle/target/fifteenpuzzle-1.0.0-SNAPSHOT-jar-with-dependencies.jar \
+        --zip-file fileb://../fifteenpuzzle/target/fifteenpuzzle-1.0.0-SNAPSHOT.jar \
         --handler pt.ulisboa.tecnico.cnv.fifteenpuzzle.FifteenPuzzleHandler \
         --runtime java11 \
         --timeout 5 \
@@ -23,7 +23,7 @@ aws lambda create-function \
 
 aws lambda create-function \
         --function-name capturetheflag-lambda \
-        --zip-file fileb://../capturetheflag/target/capturetheflag-1.0.0-SNAPSHOT-jar-with-dependencies.jar \
+        --zip-file fileb://../capturetheflag/target/capturetheflag-1.0.0-SNAPSHOT.jar \
         --handler pt.ulisboa.tecnico.cnv.capturetheflag.CaptureTheFlagHandler \
         --runtime java11 \
         --timeout 5 \

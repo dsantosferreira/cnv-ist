@@ -59,13 +59,15 @@ public class LBGameOfLifeHandler implements HttpHandler {
         System.out.println("Predicted work for game of life request for map " + mapFilename + " and " + iterations + " iterations: " + predictedWork);
 
         String response = null;
+
+        if (AWSUtils.getInstanceLaunching()) {
+            response = runLambdaFunction(iterations, mapFilename);
+        }
         while (true) {
             boolean repeat = false;
 
             InstanceData bestInstance = AWSUtils.getMostEmptyInstance();
             bestInstance.incrementCurrentWork(predictedWork);
-
-            //response = runLambdaFunction(iterations, mapFilename);
 
             try {
                 response = makeRequest(bestInstance.getInstance().getPublicIpAddress(), iterations, mapFilename);

@@ -51,14 +51,13 @@ public class AWSUtils {
     private static PolynomialFunction gameOfLifeSizePred = null;
     private static SimpleRegression gameOfLifeIterPred = null;
     private static PolynomialFunction fifteenPuzzleSizePred = null;
-
-    // Exponential workload
     private static SimpleRegression fifteenPuzzleShufflesPred = null;
 
-    private static PolynomialFunction captureTheFlagSizePred = null;
-    private static SimpleRegression captureTheFlagPlayersPred = null;
+    private static HashMap<String, PolynomialFunction> captureTheFlagSizePred = null;
+    private static HashMap<String, SimpleRegression> captureTheFlagPlayersPred = null;
 
     private static final ConcurrentHashMap<String, InstanceData> currentInstances = new ConcurrentHashMap<>();
+    private static boolean instanceLaunching = false;
 
     public static boolean setup() throws FileNotFoundException {
         File file = new File("/home/dsferreira/ist/cnv/cnv25-g02/scripts/image.id");
@@ -74,10 +73,27 @@ public class AWSUtils {
         return false;
     }
 
-    public static void updateInstances() {
+    public static boolean instanceReady(String instanceId) {
+        return currentInstances.containsKey(instanceId);
+    }
+
+    public static Collection<InstanceData> getInstances() {
+        return currentInstances.values();
+    }
+
+    public static boolean getInstanceLaunching() {
+        return instanceLaunching;
+    }
+
+    public static void setInstanceLaunching(boolean _instanceLaunching) {
+        instanceLaunching = _instanceLaunching;
+    }
+
+    public synchronized static void updateInstances() {
         boolean done = false;
 
         DescribeInstancesRequest request = new DescribeInstancesRequest();
+        List<String> terminatedInstances = new ArrayList<>();
         while (!done) {
             DescribeInstancesResult result = ec2.describeInstances(request);
 
@@ -92,10 +108,18 @@ public class AWSUtils {
                         instanceIds.put(instance.getInstanceId(), instance);
                     }
 
+                    if (state.equals("terminated"))
+                        terminatedInstances.add(instanceId);
+
                     if (!currentInstances.containsKey(instanceId)) {
                         System.out.println("Found new instance with id " + instanceId + " and state " + state);
                     }
                 }
+            }
+
+            for (String currentInstanceId: currentInstances.keySet()) {
+                if (terminatedInstances.contains(currentInstanceId))
+                    currentInstances.remove(currentInstanceId);
             }
 
             if (!instanceIds.isEmpty()) {
@@ -128,7 +152,7 @@ public class AWSUtils {
         }
     }
 
-    public static String createInstance() {
+    public synchronized static String createInstance() {
         try {
             AmazonEC2 ec2 = AmazonEC2ClientBuilder.standard().withRegion(AWS_REGION).withCredentials(new EnvironmentVariableCredentialsProvider()).build();
 
@@ -160,7 +184,7 @@ public class AWSUtils {
         }
     }
 
-    public static void updateInstancesCPU() throws Exception {
+    public synchronized static void updateInstancesCPU() {
         AmazonCloudWatch cloudWatch = AmazonCloudWatchClientBuilder.standard().withRegion(AWS_REGION).withCredentials(new EnvironmentVariableCredentialsProvider()).build();
 
         System.out.println("total instances = " + currentInstances.size());
@@ -199,23 +223,74 @@ public class AWSUtils {
         }
     }
 
-    // TODO: Put lock here and in requests in Handlers
-    // TODO: Update to check if machine is handling a request
-    public static void terminateInstance(String instanceId) {
+    public synchronized static void terminateInstance(String instanceId) {
+        // Do not terminate the sole instance that is running
         if (currentInstances.size() <= 1)
             return;
 
-        TerminateInstancesRequest termInstanceReq = new TerminateInstancesRequest();
-        termInstanceReq.withInstanceIds(instanceId);
-        ec2.terminateInstances(termInstanceReq);
-        currentInstances.remove(instanceId);
+        if (!currentInstances.get(instanceId).isIdle()) {
+            currentInstances.get(instanceId).setIsMarked(true);
+            return;
+        }
+
+        try {
+            TerminateInstancesRequest termInstanceReq = new TerminateInstancesRequest();
+            termInstanceReq.withInstanceIds(instanceId);
+            ec2.terminateInstances(termInstanceReq);
+            currentInstances.remove(instanceId);
+        } catch (AmazonEC2Exception e) {
+            System.out.println("Instance has already been deleted");
+        }
+
     }
 
-    public static InstanceData getMostEmptyInstance() {
+    public static void forceTerminateInstance(String instanceId) {
+        try {
+            TerminateInstancesRequest termInstanceReq = new TerminateInstancesRequest();
+            termInstanceReq.withInstanceIds(instanceId);
+            ec2.terminateInstances(termInstanceReq);
+            currentInstances.remove(instanceId);
+        } catch (AmazonEC2Exception e) {
+            System.out.println("Instance " + instanceId + " has already been deleted");
+        }
+    }
+
+    public static void deleteCurrentInstances(List<String> instanceIds) {
+        for (String instanceId: instanceIds) {
+            currentInstances.remove(instanceId);
+        }
+    }
+
+    public static void deleteMarked() {
+        List<String> toDelete = new ArrayList<>();
+
+        for (Map.Entry<String, InstanceData> entry: currentInstances.entrySet()) {
+            InstanceData instanceData = entry.getValue();
+            if (instanceData.getIsMarked() && instanceData.isIdle()) {
+                toDelete.add(entry.getKey());
+            }
+        }
+
+        if (toDelete.isEmpty())
+            return;
+
+        try {
+            TerminateInstancesRequest termInstanceReq = new TerminateInstancesRequest();
+            termInstanceReq.withInstanceIds(toDelete);
+            ec2.terminateInstances(termInstanceReq);
+        } catch (AmazonEC2Exception e) {
+            System.out.println("Instance has already been deleted");
+        }
+
+        for (String instanceId: toDelete)
+            currentInstances.remove(instanceId);
+    }
+
+    public synchronized static InstanceData getMostEmptyInstance() {
         InstanceData bestInstance = null;
 
         for (InstanceData instanceData: currentInstances.values()) {
-            if (bestInstance == null || bestInstance.getCurrentWork() > instanceData.getCurrentWork())
+            if (!instanceData.getIsMarked() && (bestInstance == null || bestInstance.getCurrentWork() > instanceData.getCurrentWork()))
                 bestInstance = instanceData;
         }
 
@@ -232,12 +307,6 @@ public class AWSUtils {
         if (currentInstances.isEmpty())
             return 0.0;
         return avg/currentInstances.size();
-    }
-
-    public static Instance getFirstInstance() {
-        if (currentInstances.isEmpty())
-            return null;
-        return ((InstanceData) currentInstances.values().toArray()[0]).getInstance();
     }
 
     public static String runLambdaFunction(String functionName, String json) {
@@ -268,13 +337,7 @@ public class AWSUtils {
         dynamoDB.putItem(new PutItemRequest(tableName, item));
     }
 
-    public static ScanResult fetchItems() {
-        ScanRequest scanRequest = new ScanRequest(tableName);
-        ScanResult scanResult = dynamoDB.scan(scanRequest);
-        return scanResult;
-    }
-
-    public static void fetchItems(String workload) {
+    public synchronized static void fetchItems(String workload) {
         HashMap<String, Condition> scanFilter = new HashMap<String, Condition>();
         Condition condition = new Condition()
                 .withComparisonOperator(ComparisonOperator.EQ.toString())
@@ -315,8 +378,8 @@ public class AWSUtils {
                         Long shuffles = Long.parseLong(item.get("shuffles").getN());
                         Long memInsts = Long.parseLong(item.get("memInsts").getN());
 
-                        obs.add(size, memInsts*0.65/1000);
-                        fifteenPuzzleShufflesPred.addData(shuffles, Math.log(memInsts*0.35/1000));
+                        obs.add(size, memInsts*0.3/1000);
+                        fifteenPuzzleShufflesPred.addData(shuffles, Math.log(memInsts*0.7/1000));
                     }
 
                     PolynomialCurveFitter fitter = PolynomialCurveFitter.create(2);
@@ -327,21 +390,35 @@ public class AWSUtils {
                 lastCaptureTheFlagRes = scanResult;
 
                 if (scanResult.getCount() != 0) {
-                    WeightedObservedPoints obs = new WeightedObservedPoints();
-                    captureTheFlagPlayersPred = new SimpleRegression();
+                    HashMap<String, WeightedObservedPoints> obs = new HashMap<>();
+                    captureTheFlagPlayersPred = new HashMap<>();
+                    captureTheFlagPlayersPred.put("A", new SimpleRegression());
+                    captureTheFlagPlayersPred.put("B", new SimpleRegression());
+                    captureTheFlagPlayersPred.put("C", new SimpleRegression());
+                    obs.put("A", new WeightedObservedPoints());
+                    obs.put("B", new WeightedObservedPoints());
+                    obs.put("C", new WeightedObservedPoints());
+
                     for (Map<String, AttributeValue> item: scanResult.getItems()) {
-                        // TODO: handle flag placement
-                        Long size = Long.parseLong(item.get("rows").getN());
-                        Long numBlueAgents = Long.parseLong(item.get("cols").getN());
-                        Long numRedAgents = Long.parseLong(item.get("iterations").getN());
+                        Long size = Long.parseLong(item.get("gridSize").getN());
+                        Long numBlueAgents = Long.parseLong(item.get("numBlueAgents").getN());
+                        Long numRedAgents = Long.parseLong(item.get("numRedAgents").getN());
+                        String flagPlacementType = item.get("flagPlacementType").getS();
                         Long memInsts = Long.parseLong(item.get("memInsts").getN());
 
-                        obs.add(size, memInsts*0.65/1000);
-                        captureTheFlagPlayersPred.addData(numBlueAgents + numRedAgents, memInsts*0.35/1000);
+                        obs.get(flagPlacementType).add(size, memInsts*0.65/1000);
+                        captureTheFlagPlayersPred.get(flagPlacementType).addData(numBlueAgents + numRedAgents, memInsts*0.35/1000);
                     }
 
+                    captureTheFlagSizePred = new HashMap<>();
                     PolynomialCurveFitter fitter = PolynomialCurveFitter.create(2);
-                    captureTheFlagSizePred = new PolynomialFunction(fitter.fit(obs.toList()));
+
+                    if (!obs.get("A").toList().isEmpty())
+                        captureTheFlagSizePred.put("A", new PolynomialFunction(fitter.fit(obs.get("A").toList())));
+                    if (!obs.get("B").toList().isEmpty())
+                        captureTheFlagSizePred.put("B", new PolynomialFunction(fitter.fit(obs.get("B").toList())));
+                    if (!obs.get("C").toList().isEmpty())
+                        captureTheFlagSizePred.put("C", new PolynomialFunction(fitter.fit(obs.get("C").toList())));
                 }
                 break;
             default:
@@ -350,35 +427,71 @@ public class AWSUtils {
         }
     }
 
-    // TODO: If we have information about the request, give it
-    public static Double estimateGameOfLifeWorkload(int rows, int cols, int iterations) {
+    public synchronized static Double estimateGameOfLifeWorkload(int rows, int cols, int iterations) {
         // Result for request (glider-10-10.json, 100000)
         if (lastGameOfLifeRes == null || lastGameOfLifeRes.getCount() == 0)
             return 2047100019.0/1000;
 
+        for (Map<String, AttributeValue> entry: lastGameOfLifeRes.getItems()) {
+            Long storedRows = Long.parseLong(entry.get("rows").getN());
+            Long storedCols = Long.parseLong(entry.get("cols").getN());
+            Long storedIterations = Long.parseLong(entry.get("iterations").getN());
+            Long memInsts = Long.parseLong(entry.get("memInsts").getN());
+
+            if (rows == storedRows && cols == storedCols && iterations == storedIterations)
+                return memInsts.doubleValue();
+        }
+
         return 0.65 * gameOfLifeSizePred.value(rows*cols) + 0.35 * gameOfLifeIterPred.predict(iterations);
     }
 
-    // TODO: If NAN return default
-    public static Double estimateFifteenPuzzleWorkload(int size, int shuffles) {
+    public synchronized static Double estimateFifteenPuzzleWorkload(int size, int shuffles) {
         // Result for request (450, 50)
         if (lastFifteenPuzzleRes == null || lastFifteenPuzzleRes.getCount() == 0)
             return 4037462499.0/1000;
 
+        for (Map<String, AttributeValue> entry: lastFifteenPuzzleRes.getItems()) {
+            Long storedSize = Long.parseLong(entry.get("size").getN());
+            Long storedShuffles = Long.parseLong(entry.get("shuffles").getN());
+            Long memInsts = Long.parseLong(entry.get("memInsts").getN());
+
+            if (storedSize == size && storedShuffles == shuffles)
+                return memInsts.doubleValue();
+        }
+
         double b = fifteenPuzzleShufflesPred.getSlope();
         double lnA = fifteenPuzzleShufflesPred.getIntercept();
         double a = Math.exp(lnA);
-        double predictedY = a * Math.exp(b * shuffles);
+        Double predictedY = a * Math.exp(b * shuffles);
 
-        return 0.65 * fifteenPuzzleSizePred.value(size) + 0.35 * predictedY;
+        if (predictedY.isNaN())
+            return 0.3 * fifteenPuzzleSizePred.value(size) + 4037462499.0/1000 * 0.7;
+
+        return 0.3 * fifteenPuzzleSizePred.value(size) + 0.7 * predictedY;
     }
 
-    public static Double estimateCaptureTheFlagWorkload(int size, int numBlueAgents, int numRedAgents, char flagPlacementType) {
-        // TODO: Handle flag placement type
+    public synchronized static Double estimateCaptureTheFlagWorkload(int gridSize, int numBlueAgents, int numRedAgents, char flagPlacementType) {
         // Result for request (80, 20, 20, A)
         if (lastCaptureTheFlagRes == null || lastCaptureTheFlagRes.getCount() == 0)
-            return 8291112522.0/1000.0;
+            return 8291112522.0/1000;
 
-        return 0.65 * captureTheFlagSizePred.value(size) + 0.35 * captureTheFlagPlayersPred.predict(numBlueAgents + numRedAgents);
+        if (!captureTheFlagSizePred.containsKey(String.valueOf(flagPlacementType)))
+            return 8291112522.0/1000;
+
+        for (Map<String, AttributeValue> entry: lastCaptureTheFlagRes.getItems()) {
+            Long storedGridSize = Long.parseLong(entry.get("gridSize").getN());
+            Long storedNumBlueAgents = Long.parseLong(entry.get("numBlueAgents").getN());
+            Long storedNumRedAgents = Long.parseLong(entry.get("numRedAgents").getN());
+            String storedFlagPlacementType = entry.get("flagPlacementType").getS();
+            Long memInsts = Long.parseLong(entry.get("memInsts").getN());
+
+
+            if (storedGridSize == gridSize && storedNumBlueAgents == numBlueAgents && storedNumRedAgents == numRedAgents
+            && storedFlagPlacementType.equals(String.valueOf(flagPlacementType))) {
+                return memInsts.doubleValue();
+            }
+        }
+
+        return 0.65 * captureTheFlagSizePred.get(String.valueOf(flagPlacementType)).value(gridSize) + 0.35 * captureTheFlagPlayersPred.get(String.valueOf(flagPlacementType)).predict(numBlueAgents + numRedAgents);
     }
 }

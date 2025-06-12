@@ -126,11 +126,8 @@ public class GameOfLifeHandler implements HttpHandler, RequestHandler<Map<String
         String response = handleWorkload(map, iterations);
         ToolResult res = ICount.getStats();
 
-
-        System.out.println("Storing item...");
         Map<String, AttributeValue> item = newItem(map.length, (map.length > 0) ? map[0].length : 0, iterations, res.getMemInsts());
         AWSUtils.putItem(item);
-        System.out.println("Stored item...");
 
         he.sendResponseHeaders(200, response.length());
         OutputStream os = he.getResponseBody();
