@@ -60,7 +60,7 @@ public class AWSUtils {
     private static boolean instanceLaunching = false;
 
     public static boolean setup() throws FileNotFoundException {
-        File file = new File("/home/dsferreira/ist/cnv/cnv25-g02/scripts/image.id");
+        File file = new File("/home/ec2-user/scripts/image.id");
         //File file = new File("/home/ec2-user/image.id");
 
         Scanner scanner = new Scanner(file);

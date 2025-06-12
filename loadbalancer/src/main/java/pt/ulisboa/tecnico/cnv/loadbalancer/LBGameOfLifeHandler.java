@@ -46,7 +46,7 @@ public class LBGameOfLifeHandler implements HttpHandler {
         String mapFilename = parameters.get("mapFilename");
 
         int[][] intMap;
-        try (InputStream mapFileInputStream = new FileInputStream(new File("/home/dsferreira/ist/cnv/cnv25-g02/gameoflife/src/main/resources/" + mapFilename))) {
+        try (InputStream mapFileInputStream = new FileInputStream(new File("/home/ec2-user/gameoflife/src/main/resources/" + mapFilename))) {
             intMap = MAPPER.readValue(mapFileInputStream, GameOfLifeInput.class).map;
         } catch (IOException | NullPointerException e) {
             e.printStackTrace();
