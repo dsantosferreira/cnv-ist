@@ -11,7 +11,7 @@ cmd="wget https://dlcdn.apache.org/maven/maven-3/3.8.8/binaries/apache-maven-3.8
 ssh -o StrictHostKeyChecking=no -i $AWS_EC2_SSH_KEYPAR_PATH ec2-user@$(cat lbinstance.dns) $cmd
 
 # Install web server.
-scp -o StrictHostKeyChecking=no -i $AWS_EC2_SSH_KEYPAR_PATH -r ../gameoflife ../loadbalancer /home/dsferreira/ist/cnv/aws-lab-keypair.pem ./prod-config.sh ec2-user@$(cat lbinstance.dns):
+scp -o StrictHostKeyChecking=no -i $AWS_EC2_SSH_KEYPAR_PATH -r pom.xml ../capturetheflag ../fifteenpuzzle ../javassist ../gameoflife ../loadbalancer /home/dsferreira/ist/cnv/aws-lab-keypair.pem ./prod-config.sh ec2-user@$(cat lbinstance.dns):
 
 # Build web server.
 cmd="export PATH=$PATH:/usr/bin/java; cd loadbalancer; /home/ec2-user/apache-maven-3.8.8/bin/mvn clean package"

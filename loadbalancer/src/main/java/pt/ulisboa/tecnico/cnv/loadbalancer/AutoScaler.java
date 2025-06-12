@@ -2,7 +2,7 @@ package pt.ulisboa.tecnico.cnv.loadbalancer;
 
 public class AutoScaler {
     private final int WAIT_TIME = 10 * 1000;
-    private final Double HIGH_THRESHOLD = 80.0, LOW_THRESHOLD = 15.0;
+    private final Double HIGH_THRESHOLD = 40.0, LOW_THRESHOLD = 20.0;
     private String creatingInstanceId = null;
 
     public void start() throws Exception {

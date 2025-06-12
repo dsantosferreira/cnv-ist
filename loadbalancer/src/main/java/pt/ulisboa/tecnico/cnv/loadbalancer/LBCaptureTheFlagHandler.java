@@ -88,7 +88,7 @@ public class LBCaptureTheFlagHandler implements HttpHandler {
 
     private String runLambdaFunction(int gridSize, int numBlueAgents, int numRedAgents, char flagPlacementType) {
         String json = "{\"gridSize\": \"" + gridSize + "\", \"numBlueAgents\": \""+ numBlueAgents +"\", \"numRedAgents\": \""+numRedAgents+"\", \"flagPlacementType\": \""+flagPlacementType+"\"}";
-        return AWSUtils.runLambdaFunction("fifteenpuzzle-lambda", json);
+        return AWSUtils.runLambdaFunction("capturetheflag-lambda", json);
     }
 
     private Map<String, String> queryToMap(String query) {
